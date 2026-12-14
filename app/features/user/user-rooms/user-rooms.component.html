@@ -1,0 +1,521 @@
+<p-toast></p-toast>
+
+<div class="p-4 max-w-screen-xl mx-auto">
+  <div class="flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+    <div>
+      <h2 class="m-0 text-2xl font-bold text-900">Danh sách phòng</h2>
+      <p class="m-0 mt-1 text-600 text-sm">Chọn hạng phòng phù hợp và đặt phòng trực tuyến</p>
+    </div>
+
+    <div class="flex flex-wrap align-items-center gap-2">
+      <p-iconfield iconPosition="left">
+        <p-inputicon styleClass="pi pi-search"></p-inputicon>
+        <input
+          pInputText
+          type="text"
+          [(ngModel)]="searchKeyword"
+          (keyup.enter)="onFilterChange()"
+          placeholder="Tìm kiếm tên phòng..." />
+      </p-iconfield>
+
+      <p-select
+        [options]="roomTypes"
+        [(ngModel)]="selectedType"
+        (onChange)="onFilterChange()"
+        optionLabel="label"
+        optionValue="value"
+        placeholder="Loại phòng"
+        styleClass="w-13rem">
+      </p-select>
+
+      <p-button
+        label="Lịch sử đặt phòng của tôi"
+        icon="pi pi-chart-bar"
+        severity="secondary"
+        [outlined]="true"
+        (onClick)="openMyBookingsDialog()">
+      </p-button>
+    </div>
+  </div>
+
+  <div *ngIf="isLoading" class="text-center py-6 text-500">
+    <i class="pi pi-spin pi-spinner text-2xl"></i>
+    <p class="mt-2">Đang tải danh sách phòng...</p>
+  </div>
+
+  <div *ngIf="!isLoading && rooms.length" class="grid">
+    <div *ngFor="let room of rooms" class="col-12 md:col-6 lg:col-4 p-2">
+      <div class="surface-card border-1 surface-border border-round-xl overflow-hidden shadow-1 h-full flex flex-column">
+        <img
+          [src]="room.images?.[0] || defaultRoomImage"
+          [alt]="room.name"
+          class="w-full cursor-pointer"
+          style="height: 200px; object-fit: cover;"
+          (click)="openBookingDialog(room)" />
+
+        <div class="p-3 flex flex-column flex-1 justify-content-between gap-3">
+          <div>
+            <div class="flex justify-content-between align-items-center mb-2">
+              <p-tag [value]="room.type" severity="info"></p-tag>
+              <p-tag
+                [value]="getTodayAvailable(room) > 0 ? 'Hôm nay còn ' + getTodayAvailable(room) + ' phòng' : 'Hết phòng hôm nay'"
+                [severity]="getTodayAvailable(room) > 0 ? 'success' : 'danger'">
+              </p-tag>
+            </div>
+
+            <h3 class="m-0 text-lg font-bold text-900 cursor-pointer" (click)="openBookingDialog(room)">
+              {{ room.name }}
+            </h3>
+            <p class="text-600 text-sm mt-1 mb-2">
+              <i class="pi pi-users mr-1"></i> Tối đa {{ room.capacity }} khách · Tổng {{ room.numberOfRoomsAvailable }} phòng
+            </p>
+            <p class="text-500 text-sm m-0 line-height-3">
+              {{ room.description || 'Phòng đầy đủ tiện nghi, không gian thoáng đãng.' }}
+            </p>
+          </div>
+
+          <div class="flex justify-content-between align-items-center pt-3 border-top-1 surface-border">
+            <div>
+              <span class="font-bold text-xl text-primary">{{ room.price | number:'1.0-0' }} ₫</span>
+              <span class="text-xs text-500"> / đêm</span>
+            </div>
+
+            <p-button
+              label="Chi tiết & Đặt"
+              icon="pi pi-calendar-plus"
+              severity="primary"
+              size="small"
+              (onClick)="openBookingDialog(room)">
+            </p-button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div *ngIf="!isLoading && !rooms.length" class="text-center py-6 text-500">
+    Không tìm thấy phòng phù hợp.
+  </div>
+
+  <p-paginator
+    *ngIf="totalRecords > rows"
+    [first]="first"
+    [rows]="rows"
+    [totalRecords]="totalRecords"
+    (onPageChange)="onPageChange($event)"
+    styleClass="mt-3">
+  </p-paginator>
+</div>
+
+<p-dialog
+  [(visible)]="bookingDialog"
+  [style]="{ width: '940px' }"
+  [breakpoints]="{ '992px': '95vw' }"
+  header="Chi tiết phòng & Đặt phòng"
+  [modal]="true"
+  [draggable]="false"
+  [focusOnShow]="false">
+
+  <ng-template pTemplate="content">
+    <div *ngIf="selectedRoom" class="grid pt-1">
+
+      <div class="col-12 md:col-7 pr-0 md:pr-4 flex flex-column gap-3">
+        <div>
+          <div class="relative border-round-xl overflow-hidden surface-100" style="height: 270px;">
+            <img [src]="currentImage" [alt]="selectedRoom.name" class="w-full h-full" style="object-fit: cover;" />
+
+            <p-button
+              *ngIf="roomImages.length > 1"
+              icon="pi pi-chevron-left"
+              [rounded]="true"
+              severity="secondary"
+              size="small"
+              (onClick)="prevImage()"
+              styleClass="absolute shadow-2"
+              [style]="{ top: '50%', left: '10px', transform: 'translateY(-50%)' }">
+            </p-button>
+
+            <p-button
+              *ngIf="roomImages.length > 1"
+              icon="pi pi-chevron-right"
+              [rounded]="true"
+              severity="secondary"
+              size="small"
+              (onClick)="nextImage()"
+              styleClass="absolute shadow-2"
+              [style]="{ top: '50%', right: '10px', transform: 'translateY(-50%)' }">
+            </p-button>
+
+            <span
+              *ngIf="roomImages.length > 1"
+              class="absolute border-round-lg px-2 py-1 text-xs font-medium text-white"
+              style="bottom: 10px; right: 12px; background: rgba(15, 23, 42, 0.65);">
+              {{ activeImageIndex + 1 }} / {{ roomImages.length }}
+            </span>
+          </div>
+
+          <div *ngIf="roomImages.length > 1" class="flex gap-2 overflow-x-auto pb-1 mt-2">
+            <img
+              *ngFor="let img of roomImages; let i = index"
+              [src]="img"
+              [alt]="selectedRoom.name + ' ' + (i + 1)"
+              class="border-round-lg cursor-pointer flex-shrink-0 border-2"
+              [ngClass]="i === activeImageIndex ? 'border-primary opacity-100' : 'border-transparent opacity-60'"
+              style="width: 68px; height: 50px; object-fit: cover;"
+              (click)="selectImage(i)" />
+          </div>
+        </div>
+
+        <div>
+          <div class="flex flex-wrap align-items-center gap-2 mb-1">
+            <p-tag [value]="selectedRoom.type" severity="info"></p-tag>
+
+            <span *ngIf="isCheckingAvailability" class="text-xs text-500">
+              <i class="pi pi-spin pi-spinner mr-1"></i>Đang kiểm tra phòng trống...
+            </span>
+
+            <span *ngIf="!isCheckingAvailability && availableRoomsInRange > 0" class="text-xs text-green-600 font-medium">
+              • Còn {{ availableRoomsInRange }} / {{ selectedRoom.numberOfRoomsAvailable }} phòng trống trong ngày chọn
+            </span>
+
+            <span *ngIf="!isCheckingAvailability && availableRoomsInRange < 1" class="text-xs text-red-500 font-medium">
+              • Đã hết phòng trong khoảng ngày này (vui lòng chọn ngày khác)
+            </span>
+          </div>
+
+          <h2 class="m-0 text-2xl font-bold text-900">{{ selectedRoom.name }}</h2>
+
+          <div class="flex flex-wrap gap-4 text-sm text-600 mt-2 pb-3 border-bottom-1 surface-border">
+            <span class="flex align-items-center gap-2">
+              <i class="pi pi-users text-primary"></i> Tối đa {{ selectedRoom.capacity }} khách / phòng
+            </span>
+            <span class="flex align-items-center gap-2">
+              <i class="pi pi-clock text-primary"></i> Nhận phòng 14:00 · Trả phòng 12:00
+            </span>
+          </div>
+        </div>
+
+        <div>
+          <div class="text-sm font-bold text-900 mb-1">Mô tả phòng</div>
+          <p class="m-0 text-sm text-700 line-height-3 white-space-pre-line">
+            {{ selectedRoom.description || 'Phòng được thiết kế rộng rãi, thoáng mát với đầy đủ nội thất cao cấp, ánh sáng tự nhiên và không gian yên tĩnh giúp bạn thư giãn trọn vẹn trong suốt kỳ nghỉ.' }}
+          </p>
+        </div>
+
+        <div>
+          <div class="text-sm font-bold text-900 mb-2">Tiện nghi đi kèm</div>
+          <div *ngIf="selectedRoom.amenities?.length; else defaultAmenities" class="grid">
+            <div *ngFor="let amenity of selectedRoom.amenities" class="col-6 sm:col-4 py-1">
+              <div class="flex align-items-center gap-2 text-sm text-700">
+                <i class="pi pi-check-circle text-primary text-xs"></i>
+                <span>{{ amenity }}</span>
+              </div>
+            </div>
+          </div>
+
+          <ng-template #defaultAmenities>
+            <div class="flex flex-wrap gap-2">
+              <span class="inline-flex align-items-center gap-1 px-2 py-1 border-round-md text-xs text-700 surface-100">
+                <i class="pi pi-wifi text-primary"></i> Wi-Fi tốc độ cao
+              </span>
+              <span class="inline-flex align-items-center gap-1 px-2 py-1 border-round-md text-xs text-700 surface-100">
+                <i class="pi pi-snowflake text-primary"></i> Điều hòa 2 chiều
+              </span>
+              <span class="inline-flex align-items-center gap-1 px-2 py-1 border-round-md text-xs text-700 surface-100">
+                <i class="pi pi-desktop text-primary"></i> Smart TV
+              </span>
+              <span class="inline-flex align-items-center gap-1 px-2 py-1 border-round-md text-xs text-700 surface-100">
+                <i class="pi pi-sparkles text-primary"></i> Dọn phòng hàng ngày
+              </span>
+            </div>
+          </ng-template>
+        </div>
+      </div>
+
+      <div class="col-12 md:col-5 mt-4 md:mt-0">
+        <div class="surface-ground border-1 surface-border border-round-2xl p-4 flex flex-column justify-content-between h-full gap-3">
+          <div class="flex flex-column gap-3">
+            <div class="pb-3 border-bottom-1 surface-border flex justify-content-between align-items-baseline">
+              <div>
+                <span class="font-bold text-2xl text-900">{{ selectedRoom.price | number:'1.0-0' }} ₫</span>
+                <span class="text-xs text-500"> / đêm</span>
+              </div>
+              <span class="text-xs text-green-600 font-medium">Đã gồm thuế & phí</span>
+            </div>
+
+            <div class="grid">
+              <div class="col-6 min-w-0 flex flex-column gap-1">
+                <label for="startDate" class="text-xs font-semibold text-700">NHẬN PHÒNG</label>
+                <p-datepicker
+                  inputId="startDate"
+                  [(ngModel)]="startDate"
+                  [minDate]="today"
+                  (onSelect)="onStartDateChange()"
+                  dateFormat="dd/mm/yy"
+                  appendTo="body"
+                  styleClass="w-full"
+                  inputStyleClass="w-full">
+                </p-datepicker>
+              </div>
+
+              <div class="col-6 min-w-0 flex flex-column gap-1">
+                <label for="endDate" class="text-xs font-semibold text-700">TRẢ PHÒNG</label>
+                <p-datepicker
+                  inputId="endDate"
+                  [(ngModel)]="endDate"
+                  [minDate]="minEndDate"
+                  (onSelect)="onEndDateChange()"
+                  dateFormat="dd/mm/yy"
+                  appendTo="body"
+                  styleClass="w-full"
+                  inputStyleClass="w-full">
+                </p-datepicker>
+              </div>
+            </div>
+
+            <div class="grid">
+              <div class="col-6 min-w-0 flex flex-column gap-1">
+                <label for="roomCount" class="text-xs font-semibold text-700 white-space-nowrap">
+                  SỐ PHÒNG (CÒN {{ availableRoomsInRange }})
+                </label>
+                <p-inputnumber
+                  inputId="roomCount"
+                  [(ngModel)]="roomCount"
+                  (ngModelChange)="onRoomCountChange()"
+                  [min]="1"
+                  [max]="availableRoomsInRange || 1"
+                  [disabled]="availableRoomsInRange < 1 || isCheckingAvailability"
+                  [showButtons]="true"
+                  styleClass="w-full"
+                  inputStyleClass="w-full"
+                  [inputStyle]="{ width: '100%', minWidth: '0' }">
+                </p-inputnumber>
+              </div>
+
+              <div class="col-6 min-w-0 flex flex-column gap-1">
+                <label for="guestCount" class="text-xs font-semibold text-700 white-space-nowrap">
+                  SỐ KHÁCH (MAX {{ maxGuests }})
+                </label>
+                <p-inputnumber
+                  inputId="guestCount"
+                  [(ngModel)]="guestCount"
+                  [min]="1"
+                  [max]="maxGuests"
+                  [disabled]="availableRoomsInRange < 1 || isCheckingAvailability"
+                  [showButtons]="true"
+                  styleClass="w-full"
+                  inputStyleClass="w-full"
+                  [inputStyle]="{ width: '100%', minWidth: '0' }">
+                </p-inputnumber>
+              </div>
+            </div>
+
+            <div class="surface-card p-3 border-round-xl border-1 surface-border flex flex-column gap-2 text-sm">
+              <div class="flex justify-content-between text-600">
+                <span>{{ selectedRoom.price | number:'1.0-0' }} ₫ × {{ nights }} đêm</span>
+                <span>{{ (selectedRoom.price * nights) | number:'1.0-0' }} ₫</span>
+              </div>
+
+              <div class="flex justify-content-between text-600">
+                <span>Số lượng phòng</span>
+                <span>× {{ roomCount }} phòng</span>
+              </div>
+
+              <div class="flex justify-content-between align-items-baseline pt-2 border-top-1 surface-border">
+                <span class="font-bold text-900">Tổng thanh toán</span>
+                <span class="font-bold text-xl text-primary">{{ totalPrice | number:'1.0-0' }} ₫</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="flex flex-column gap-2 pt-2">
+            <p-button
+              [label]="availableRoomsInRange > 0 ? 'Xác nhận đặt phòng' : 'Hết phòng trong ngày này'"
+              [icon]="availableRoomsInRange > 0 ? 'pi pi-check' : 'pi pi-ban'"
+              [loading]="isSubmitting || isCheckingAvailability"
+              [disabled]="availableRoomsInRange < 1 || isCheckingAvailability"
+              (onClick)="confirmBooking()"
+              styleClass="w-full border-round-lg py-2">
+            </p-button>
+
+            <p-button
+              label="Đóng"
+              severity="secondary"
+              [text]="true"
+              size="small"
+              (onClick)="bookingDialog = false"
+              styleClass="w-full">
+            </p-button>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </ng-template>
+</p-dialog>
+
+<p-dialog
+  [(visible)]="myBookingsDialog"
+  [style]="{ width: '960px' }"
+  [breakpoints]="{ '992px': '95vw' }"
+  header="Thống kê & Đặt phòng của tôi"
+  [modal]="true"
+  [draggable]="false"
+  [focusOnShow]="false">
+
+  <ng-template pTemplate="content">
+    <div class="flex flex-column gap-4 pt-1">
+
+      <div class="grid">
+        <div class="col-6 md:col-3">
+          <div class="surface-ground border-1 surface-border border-round-xl p-3 flex align-items-center justify-content-between">
+            <div>
+              <div class="text-xs font-semibold text-500 uppercase">Tổng đơn đặt</div>
+              <div class="text-2xl font-bold text-900 mt-1">{{ myTotalBookingsCount }}</div>
+            </div>
+            <span class="inline-flex align-items-center justify-content-center border-round-lg bg-blue-100 text-blue-600" style="width: 40px; height: 40px;">
+              <i class="pi pi-calendar text-lg"></i>
+            </span>
+          </div>
+        </div>
+
+        <div class="col-6 md:col-3">
+          <div class="surface-ground border-1 surface-border border-round-xl p-3 flex align-items-center justify-content-between">
+            <div>
+              <div class="text-xs font-semibold text-500 uppercase">Chờ duyệt</div>
+              <div class="text-2xl font-bold text-orange-500 mt-1">{{ myPendingBookingsCount }}</div>
+            </div>
+            <span class="inline-flex align-items-center justify-content-center border-round-lg bg-orange-100 text-orange-600" style="width: 40px; height: 40px;">
+              <i class="pi pi-clock text-lg"></i>
+            </span>
+          </div>
+        </div>
+
+        <div class="col-6 md:col-3">
+          <div class="surface-ground border-1 surface-border border-round-xl p-3 flex align-items-center justify-content-between">
+            <div>
+              <div class="text-xs font-semibold text-500 uppercase">Đã xác nhận</div>
+              <div class="text-2xl font-bold text-green-600 mt-1">{{ myConfirmedBookingsCount }}</div>
+            </div>
+            <span class="inline-flex align-items-center justify-content-center border-round-lg bg-green-100 text-green-600" style="width: 40px; height: 40px;">
+              <i class="pi pi-check-circle text-lg"></i>
+            </span>
+          </div>
+        </div>
+
+        <div class="col-6 md:col-3">
+          <div class="surface-ground border-1 surface-border border-round-xl p-3 flex align-items-center justify-content-between">
+            <div class="min-w-0 pr-2">
+              <div class="text-xs font-semibold text-500 uppercase">Tổng chi tiêu</div>
+              <div class="text-xl font-bold text-primary mt-1 white-space-nowrap overflow-hidden text-overflow-ellipsis">
+                {{ myTotalSpentAmount | number:'1.0-0' }} ₫
+              </div>
+            </div>
+            <span class="inline-flex align-items-center justify-content-center border-round-lg bg-primary-100 text-primary flex-shrink-0" style="width: 40px; height: 40px;">
+              <i class="pi pi-wallet text-lg"></i>
+            </span>
+          </div>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap justify-content-between align-items-center gap-2">
+        <div class="font-bold text-900 text-base">Lịch sử đặt phòng ({{ filteredMyBookings.length }})</div>
+
+        <div class="flex align-items-center gap-2">
+          <p-select
+            [options]="myBookingStatusOptions"
+            [(ngModel)]="myBookingStatusFilter"
+            optionLabel="label"
+            optionValue="value"
+            placeholder="Lọc trạng thái"
+            appendTo="body"
+            styleClass="w-13rem">
+          </p-select>
+
+          <p-button
+            icon="pi pi-refresh"
+            severity="secondary"
+            [outlined]="true"
+            [loading]="isLoadingMyBookings"
+            (onClick)="loadMyBookings()">
+          </p-button>
+        </div>
+      </div>
+
+      <div *ngIf="isLoadingMyBookings" class="text-center py-5 text-500">
+        <i class="pi pi-spin pi-spinner text-2xl"></i>
+        <p class="mt-2 text-sm">Đang tải dữ liệu đặt phòng...</p>
+      </div>
+
+      <p-table
+        *ngIf="!isLoadingMyBookings && filteredMyBookings.length"
+        [value]="filteredMyBookings"
+        [paginator]="filteredMyBookings.length > 5"
+        [rows]="5"
+        styleClass="p-datatable-sm">
+
+        <ng-template pTemplate="header">
+          <tr>
+            <th style="width: 80px;">Mã đơn</th>
+            <th>Hạng phòng & Số lượng</th>
+            <th>Nhận – Trả phòng</th>
+            <th>Tổng tiền</th>
+            <th>Trạng thái</th>
+            <th style="width: 110px;" class="text-right">Thao tác</th>
+          </tr>
+        </ng-template>
+
+        <ng-template pTemplate="body" let-booking>
+          <tr>
+            <td class="font-semibold text-700">#{{ booking.id }}</td>
+
+            <td>
+              <div *ngFor="let item of booking.booking_items" class="font-semibold text-900">
+                {{ item.roomName || item.rooms?.name || 'Phòng' }}
+                <span class="text-primary font-normal text-sm">× {{ item.roomCount }} phòng</span>
+              </div>
+              <div class="text-xs text-500 mt-1">
+                <i class="pi pi-users mr-1"></i>{{ booking.guestCount }} khách
+              </div>
+            </td>
+
+            <td class="text-sm text-700">
+              <div>{{ booking.startDate | date:'dd/MM/yyyy' }}</div>
+              <div class="text-xs text-500">đến {{ booking.endDate | date:'dd/MM/yyyy' }}</div>
+            </td>
+
+            <td class="font-bold text-900">
+              {{ booking.totalPrice | number:'1.0-0' }} ₫
+            </td>
+
+            <td>
+              <p-tag
+                [value]="getBookingStatusLabel(booking.status)"
+                [severity]="getBookingStatusSeverity(booking.status)">
+              </p-tag>
+            </td>
+
+            <td class="text-right">
+              <p-button
+                *ngIf="booking.status === 'pending'"
+                label="Hủy đơn"
+                icon="pi pi-times"
+                severity="danger"
+                [outlined]="true"
+                size="small"
+                [loading]="cancellingBookingId === booking.id"
+                (onClick)="cancelMyBooking(booking)">
+              </p-button>
+              <span *ngIf="booking.status !== 'pending'" class="text-xs text-400">—</span>
+            </td>
+          </tr>
+        </ng-template>
+      </p-table>
+
+      <div *ngIf="!isLoadingMyBookings && !filteredMyBookings.length" class="text-center py-5 text-500 surface-ground border-round-xl">
+        Bạn chưa có đơn đặt phòng nào phù hợp.
+      </div>
+
+    </div>
+  </ng-template>
+</p-dialog>

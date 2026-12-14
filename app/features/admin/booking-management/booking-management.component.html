@@ -1,0 +1,242 @@
+<p-toast></p-toast>
+<p-confirmDialog></p-confirmDialog>
+
+<div class="p-3">
+  <p-table
+    #dt
+    [value]="bookings"
+    [lazy]="true"
+    [lazyLoadOnInit]="false"
+    [totalRecords]="totalRecords"
+    (onLazyLoad)="triggerLoad($event)"
+    [loading]="isLoading"
+    [paginator]="true"
+    [rows]="10"
+    [rowsPerPageOptions]="[10, 20, 50]"
+    [showCurrentPageReport]="true"
+    currentPageReportTemplate="Hiển thị {first} - {last} / {totalRecords} đơn"
+    styleClass="p-datatable-sm">
+
+    <ng-template pTemplate="caption">
+      <div class="flex flex-wrap justify-content-between align-items-center gap-2">
+        <h2 class="m-0 text-xl font-semibold">Quản lý đặt phòng</h2>
+
+        <div class="flex align-items-center gap-2">
+          <p-button
+            icon="pi pi-filter-slash"
+            severity="secondary"
+            [text]="true"
+            (onClick)="clearFilters(dt)">
+          </p-button>
+
+          <p-iconfield iconPosition="left">
+            <p-inputicon styleClass="pi pi-search"></p-inputicon>
+            <input
+              pInputText
+              type="text"
+              [(ngModel)]="searchValue"
+              (input)="dt.filterGlobal($any($event.target).value, 'contains')"
+              placeholder="Tên khách / Mã đơn..." />
+          </p-iconfield>
+        </div>
+      </div>
+    </ng-template>
+
+    <ng-template pTemplate="header">
+      <tr>
+        <th pSortableColumn="id" style="width: 7%">
+          <div class="flex align-items-center gap-1">
+            ID <p-sortIcon field="id"></p-sortIcon>
+          </div>
+        </th>
+
+        <th style="width: 19%">Khách hàng</th>
+
+        <th style="width: 18%">Phòng đặt</th>
+
+        <th pSortableColumn="startDate" style="width: 11%">
+          <div class="flex align-items-center gap-1">
+            Nhận phòng <p-sortIcon field="startDate"></p-sortIcon>
+          </div>
+        </th>
+
+        <th pSortableColumn="endDate" style="width: 11%">
+          <div class="flex align-items-center gap-1">
+            Trả phòng <p-sortIcon field="endDate"></p-sortIcon>
+          </div>
+        </th>
+
+        <th pSortableColumn="totalPrice" style="width: 12%">
+          <div class="flex align-items-center justify-content-between">
+            <span>Tổng tiền <p-sortIcon field="totalPrice"></p-sortIcon></span>
+            <p-columnFilter type="numeric" field="totalPrice" display="menu"></p-columnFilter>
+          </div>
+        </th>
+
+        <th pSortableColumn="status" style="width: 12%">
+          <div class="flex align-items-center justify-content-between">
+            <span>Trạng thái <p-sortIcon field="status"></p-sortIcon></span>
+            <p-columnFilter
+              field="status"
+              matchMode="equals"
+              display="menu"
+              [showMatchModes]="false"
+              [showOperator]="false"
+              [showAddButton]="false">
+              <ng-template pTemplate="filter" let-value let-filter="filterCallback">
+                <p-select
+                  [ngModel]="value"
+                  [options]="statusOptions"
+                  (onChange)="filter($event.value)"
+                  placeholder="Tất cả"
+                  optionLabel="label"
+                  optionValue="value"
+                  styleClass="w-full">
+                </p-select>
+              </ng-template>
+            </p-columnFilter>
+          </div>
+        </th>
+
+        <th style="width: 10%" class="text-right">Thao tác</th>
+      </tr>
+    </ng-template>
+
+    <ng-template pTemplate="body" let-booking>
+      <tr>
+        <td class="text-500">{{ booking.id }}</td>
+
+        <td>
+          <div class="font-medium">{{ booking.customerName }}</div>
+          <div class="text-xs text-500">{{ booking.customerEmail }}</div>
+        </td>
+
+        <td>
+          <div *ngFor="let item of booking.items" class="text-sm">
+            {{ item.roomName }} <span class="text-500">(x{{ item.roomCount }} Phòng)</span>
+          </div>
+          <span *ngIf="!booking.items?.length" class="text-500 text-xs">Chưa có phòng</span>
+        </td>
+
+        <td>{{ booking.startDate | date:'dd/MM/yyyy' }}</td>
+
+        <td>
+          <div>{{ booking.endDate | date:'dd/MM/yyyy' }}</div>
+          <div class="text-xs text-500">{{ booking.nights }} đêm · {{ booking.guestCount }} khách</div>
+        </td>
+
+        <td>{{ booking.totalPrice | number:'1.0-0' }} ₫</td>
+
+        <td>
+          <p-tag
+            [value]="getStatusLabel(booking.status)"
+            [severity]="getStatusSeverity(booking.status)">
+          </p-tag>
+        </td>
+
+        <td class="text-right">
+          <div class="flex justify-content-end gap-1">
+            <p-button
+              *ngIf="booking.status === 'pending'"
+              icon="pi pi-check"
+              severity="success"
+              [text]="true"
+              size="small"
+              (onClick)="quickChangeStatus(booking, 'confirmed')">
+            </p-button>
+
+            <p-button
+              *ngIf="booking.status === 'pending' || booking.status === 'confirmed'"
+              icon="pi pi-times"
+              severity="warn"
+              [text]="true"
+              size="small"
+              (onClick)="quickChangeStatus(booking, 'cancelled')">
+            </p-button>
+
+            <p-button
+              icon="pi pi-eye"
+              severity="secondary"
+              [text]="true"
+              size="small"
+              (onClick)="openDetail(booking)">
+            </p-button>
+
+            <p-button
+              icon="pi pi-trash"
+              severity="danger"
+              [text]="true"
+              size="small"
+              (onClick)="deleteBooking(booking)">
+            </p-button>
+          </div>
+        </td>
+      </tr>
+    </ng-template>
+
+    <ng-template pTemplate="emptymessage">
+      <tr>
+        <td colspan="8" class="text-center p-4 text-500">
+          Không có đơn đặt phòng nào.
+        </td>
+      </tr>
+    </ng-template>
+  </p-table>
+</div>
+
+<p-dialog
+  [(visible)]="detailDialog"
+  [style]="{ width: '480px' }"
+  [header]="'Chi tiết đơn #' + (selectedBooking?.id || '')"
+  [modal]="true">
+
+  <ng-template pTemplate="content">
+    <div *ngIf="selectedBooking" class="flex flex-column gap-3 pt-2 text-sm">
+      <div class="flex justify-content-between">
+        <span class="text-500">Khách hàng:</span>
+        <span class="font-medium">{{ selectedBooking.customerName }} ({{ selectedBooking.customerEmail }})</span>
+      </div>
+
+      <div class="flex justify-content-between">
+        <span class="text-500">Thời gian:</span>
+        <span>{{ selectedBooking.startDate | date:'dd/MM/yyyy' }} - {{ selectedBooking.endDate | date:'dd/MM/yyyy' }} ({{ selectedBooking.nights }} đêm · {{ selectedBooking.guestCount }} khách)</span>
+      </div>
+
+      <div class="flex flex-column gap-1 pt-2 border-top-1 surface-border">
+        <span class="text-500 font-medium">Danh sách phòng:</span>
+        <div *ngFor="let item of selectedBooking.items" class="flex justify-content-between">
+          <span>{{ item.roomName }} x{{ item.roomCount }} ({{ item.unitPrice | number:'1.0-0' }} ₫)</span>
+          <span class="font-medium">{{ item.subtotal | number:'1.0-0' }} ₫</span>
+        </div>
+      </div>
+
+      <div class="flex justify-content-between pt-2 border-top-1 surface-border">
+        <span class="text-500">Tổng thanh toán:</span>
+        <span class="font-semibold">{{ selectedBooking.totalPrice | number:'1.0-0' }} ₫</span>
+      </div>
+
+      <div class="flex flex-column gap-1 pt-2 border-top-1 surface-border">
+        <label for="status" class="font-medium">Trạng thái đơn</label>
+        <p-select
+          id="status"
+          [options]="statusOptions"
+          [(ngModel)]="selectedBooking.status"
+          optionLabel="label"
+          optionValue="value"
+          appendTo="body"
+          styleClass="w-full">
+        </p-select>
+      </div>
+
+      <div *ngIf="selectedBooking.status === 'cancelled'" class="flex flex-column gap-1">
+        <label for="cancellationReason" class="font-medium">Lý do hủy đơn</label>
+        <textarea id="cancellationReason" pTextarea [(ngModel)]="selectedBooking.cancellationReason" rows="2" class="w-full"></textarea>
+      </div>
+    </div>
+  </ng-template>
+
+  <ng-template pTemplate="footer">
+    <p-button label="Đóng" severity="secondary" [text]="true" (onClick)="detailDialog = false"></p-button>
+    <p-button label="Lưu" [loading]="isSaving" (onClick)="saveBookingDetail()"></p-button>
+  </ng-template>
+</p-dialog>

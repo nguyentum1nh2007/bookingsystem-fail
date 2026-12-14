@@ -1,0 +1,20 @@
+<div class="min-h-screen surface-ground">
+  <header class="bg-primary p-3 flex justify-content-between align-items-center shadow-2">
+    <div class="flex align-items-center gap-3">
+      <h1 class="text-white text-xl font-bold m-0">Admin Dashboard</h1>
+      <nav class="flex gap-2 ml-4">
+        <a routerLink="/admin/rooms" class="text-white no-underline font-medium px-3 py-2 border-round hover:surface-hover">Quản lý Phòng</a>
+        <a routerLink="/admin/bookings" class="text-white no-underline font-medium px-3 py-2 border-round hover:surface-hover">Quản lý Booking</a>
+      </nav>
+    </div>
+
+    <div class="flex align-items-center gap-3">
+      <span class="text-white text-sm">Xin chào, <b>{{ currentUser?.fullName }}</b></span>
+      <p-button label="Đăng xuất" icon="pi pi-power-off" severity="danger" size="small" (onClick)="logout()"></p-button>
+    </div>
+  </header>
+
+  <div class="flex-1 w-full">
+    <router-outlet></router-outlet>
+  </div>
+</div>

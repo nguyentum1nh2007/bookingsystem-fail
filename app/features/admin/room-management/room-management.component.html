@@ -1,0 +1,287 @@
+<p-toast></p-toast>
+<p-confirmDialog></p-confirmDialog>
+
+<div class="p-3">
+  <p-table
+  #dt
+  [value]="rooms"
+  [lazy]="true"
+  [totalRecords]="totalRecords"
+  (onLazyLoad)="loadRoomsLazy($event)"
+  [loading]="isLoading"
+  [paginator]="true"
+  [rows]="10"
+  [rowsPerPageOptions]="[10, 20, 50]"
+  [globalFilterFields]="['name', 'type']"
+  styleClass="p-datatable-sm"
+  (onPage)="onPageChange($event)"
+  [totalRecords]="21"
+  
+  >
+
+    <ng-template pTemplate="caption">
+      <div class="flex flex-wrap justify-content-between align-items-center gap-2">
+        <h2 class="m-0 text-xl font-semibold">Quản lý phòng</h2>
+
+        <div class="flex align-items-center gap-2">
+          <p-button
+            icon="pi pi-filter-slash"
+            severity="secondary"
+            [text]="true"
+            (onClick)="clearFilters(dt)">
+          </p-button>
+
+          <p-iconfield iconPosition="left">
+            <p-inputicon styleClass="pi pi-search"></p-inputicon>
+            <input
+              pInputText
+              type="text"
+              [(ngModel)]="searchValue"
+              (input)="dt.filterGlobal($any($event.target).value, 'contains')"
+              placeholder="Tìm kiếm..." />
+          </p-iconfield>
+
+          <p-button
+            label="Thêm phòng"
+            icon="pi pi-plus"
+            (onClick)="openNew()">
+          </p-button>
+        </div>
+      </div>
+    </ng-template>
+
+    <ng-template pTemplate="header">
+      <tr>
+        <th pSortableColumn="id" style="width: 8%">
+          <div class="flex align-items-center gap-1">
+            ID <p-sortIcon field="id"></p-sortIcon>
+          </div>
+        </th>
+
+        <th style="width: 10%">Ảnh</th>
+
+        <th pSortableColumn="name" style="width: 22%">
+          <div class="flex align-items-center justify-content-between">
+            <span>Tên phòng <p-sortIcon field="name"></p-sortIcon></span>
+            <p-columnFilter type="text" field="name" display="menu" placeholder="Nhập tên phòng"></p-columnFilter>
+          </div>
+        </th>
+
+        <th pSortableColumn="type" style="width: 14%">
+          <div class="flex align-items-center justify-content-between">
+            <span>Loại phòng <p-sortIcon field="type"></p-sortIcon></span>
+            <p-columnFilter
+              field="type"
+              matchMode="equals"
+              display="menu"
+              [showMatchModes]="false"
+              [showOperator]="false"
+              [showAddButton]="false">
+              <ng-template pTemplate="filter" let-value>
+                <p-select
+                  [ngModel]="value"
+                  [options]="roomTypes"
+                  (onChange)="onHandleFilter($event.value)"
+                  placeholder="Tất cả"
+                  optionLabel="label"
+                  optionValue="value"
+                  styleClass="w-full">
+                </p-select>
+              </ng-template>
+            </p-columnFilter>
+          </div>
+        </th>
+
+        <th pSortableColumn="price" style="width: 16%">
+          <div class="flex align-items-center justify-content-between">
+            <span>Giá / đêm <p-sortIcon field="price"></p-sortIcon></span>
+            <p-columnFilter type="numeric" field="price" display="menu"></p-columnFilter>
+          </div>
+        </th>
+
+        <th style="width: 11%">Số lượng</th>
+
+        <th pSortableColumn="isActive" style="width: 11%">
+          <div class="flex align-items-center justify-content-between">
+            <span>Trạng thái <p-sortIcon field="isActive"></p-sortIcon></span>
+            <p-columnFilter
+              field="isActive"
+              matchMode="equals"
+              display="menu"
+              [showMatchModes]="false"
+              [showOperator]="false"
+              [showAddButton]="false">
+              <ng-template pTemplate="filter" let-value let-filter="filterCallback">
+                <p-select
+                  [ngModel]="value"
+                  [options]="statusOptions"
+                  (onChange)="filter($event.value)"
+                  placeholder="Tất cả"
+                  optionLabel="label"
+                  optionValue="value"
+                  styleClass="w-full">
+                </p-select>
+              </ng-template>
+            </p-columnFilter>
+          </div>
+        </th>
+
+        <th style="width: 8%" class="text-right">Thao tác</th>
+      </tr>
+    </ng-template>
+
+    <ng-template pTemplate="body" let-room>
+      <tr>
+        <td class="text-500">{{ room.id }}</td>
+
+        <td>
+          <p-image
+            [src]="room.images && room.images.length ? room.images[0] : 'https://picsum.photos/seed/hotel/800/600'"
+            alt="Room"
+            width="48"
+            [preview]="true">
+          </p-image>
+        </td>
+
+        <td class="font-medium" [ngClass]="room.isActive ? 'text-green-600' : 'text-red-600'">
+          {{ room.name }}
+        </td>
+
+        <td>{{ room.type }}</td>
+
+        <td>{{ room.price | number:'1.0-0' }} ₫</td>
+
+        <td>{{ room.numberOfRoomsAvailable }}/{{ room.numberOfRooms }}</td>
+
+        <td>
+          <p-tag
+            [value]="room.isActive ? 'Hoạt động' : 'Ngừng hoạt động'"
+            [severity]="room.isActive ? 'success' : 'danger'">
+          </p-tag>
+        </td>
+
+        <td class="text-right">
+          <div class="flex justify-content-end gap-1">
+            <p-button
+              icon="pi pi-pencil"
+              severity="secondary"
+              [text]="true"
+              size="small"
+              (onClick)="editRoom(room)">
+            </p-button>
+
+            <p-button
+              icon="pi pi-trash"
+              severity="danger"
+              [text]="true"
+              size="small"
+              (onClick)="deleteRoom(room)">
+            </p-button>
+          </div>
+        </td>
+      </tr>
+    </ng-template>
+
+    <ng-template pTemplate="emptymessage">
+      <tr>
+        <td colspan="8" class="text-center p-4 text-500">
+          Không có dữ liệu phòng.
+        </td>
+      </tr>
+    </ng-template>
+  </p-table>
+</div>
+
+<p-dialog
+  [(visible)]="roomDialog"
+  [style]="{ width: '460px' }"
+  [header]="isEditMode ? 'Sửa phòng' : 'Thêm phòng'"
+  [modal]="true">
+
+  <ng-template pTemplate="content">
+    <div class="flex flex-column gap-3 pt-2">
+      <div class="flex flex-column gap-1">
+        <label for="name" class="font-medium text-sm">Tên phòng</label>
+        <input type="text" pInputText id="name" [(ngModel)]="currentRoom.name" class="w-full" />
+      </div>
+
+      <div class="flex flex-column gap-1">
+        <label for="type" class="font-medium text-sm">Loại phòng</label>
+        <p-select
+          [options]="roomTypes"
+          [(ngModel)]="currentRoom.type"
+          optionLabel="label"
+          optionValue="value"
+          appendTo="body"
+          styleClass="w-full">
+        </p-select>
+      </div>
+
+      <div class="flex gap-3">
+        <div class="flex flex-column gap-1 flex-1">
+          <label for="price" class="font-medium text-sm">Giá / đêm</label>
+          <p-inputNumber
+            id="price"
+            [(ngModel)]="currentRoom.price"
+            mode="decimal"
+            [min]="0"
+            suffix=" ₫"
+            styleClass="w-full"
+            inputStyleClass="w-full">
+          </p-inputNumber>
+        </div>
+
+        <div class="flex flex-column gap-1 flex-1">
+          <label for="capacity" class="font-medium text-sm">Sức chứa</label>
+          <p-inputNumber
+            id="capacity"
+            [(ngModel)]="currentRoom.capacity"
+            [min]="1"
+            [max]="10"
+            styleClass="w-full"
+            inputStyleClass="w-full">
+          </p-inputNumber>
+        </div>
+      </div>
+
+      <div class="flex gap-3">
+        <div class="flex flex-column gap-1 flex-1">
+          <label for="numberOfRooms" class="font-medium text-sm">Tổng số phòng</label>
+          <p-inputNumber
+            id="numberOfRooms"
+            [(ngModel)]="currentRoom.numberOfRooms"
+            [min]="1"
+            styleClass="w-full"
+            inputStyleClass="w-full">
+          </p-inputNumber>
+        </div>
+
+        <div class="flex flex-column gap-1 flex-1">
+          <label for="numberOfRoomsAvailable" class="font-medium text-sm">Phòng trống</label>
+          <p-inputNumber
+            id="numberOfRoomsAvailable"
+            [(ngModel)]="currentRoom.numberOfRoomsAvailable"
+            [min]="0"
+            styleClass="w-full"
+            inputStyleClass="w-full">
+          </p-inputNumber>
+        </div>
+      </div>
+
+      <div class="flex flex-column gap-1">
+        <label for="description" class="font-medium text-sm">Mô tả</label>
+        <textarea id="description" pTextarea [(ngModel)]="currentRoom.description" rows="3" class="w-full"></textarea>
+      </div>
+
+      <div class="flex align-items-center gap-2 pt-1">
+        <p-toggleswitch [(ngModel)]="currentRoom.isActive" id="isActive"></p-toggleswitch>
+        <label for="isActive" class="text-sm cursor-pointer">Đang hoạt động</label>
+      </div>
+    </div>
+  </ng-template>
+
+  <ng-template pTemplate="footer">
+    <p-button label="Hủy" severity="secondary" [text]="true" (onClick)="hideDialog()"></p-button>
+    <p-button label="Lưu" [loading]="isSaving" (onClick)="saveRoom()"></p-button>
+  </ng-template>
+</p-dialog>
